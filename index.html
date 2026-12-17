@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Password in the Pocket — Interactive Presentation</title>
+<meta name="description" content="Interactive simulator of the Password in the Pocket ESP32-S3 offline password manager and TOTP authenticator, with security model and hardware architecture. Demonstration data only.">
+<meta name="theme-color" content="#060b14">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Password in the Pocket — Interactive Presentation">
+<meta property="og:description" content="Operate a faithful simulation of the ESP32-S3 offline vault and TOTP device.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<nav class="topnav" id="topnav">
+  <a class="brand" href="#s1"><span class="shield" aria-hidden="true"></span>Password in the Pocket</a>
+  <div class="links">
+    <a href="#s1">Intro</a><a href="#s2">Objectives</a><a href="#s3" class="hot">Simulator</a><a href="#s4">Features</a>
+    <a href="#s5">Architecture</a><a href="#s6">Security</a><a href="#s7">Workflow</a><a href="#s8">Hardware</a>
+    <a href="#s9">Roadmap</a><a href="#s10">Conclusion</a>
+  </div>
+  <button class="btn-ghost" id="fsTop" title="Presenter full-screen simulator (F)">⛶ Present</button>
+</nav>
+
+<header class="hero section" id="s1">
+  <div class="wrap hero-grid">
+    <div class="reveal">
+      <p class="eyebrow">1 · Project Introduction</p>
+      <h1>Password in the <span class="grad">Pocket</span></h1>
+      <p class="lead">An offline-first portable password manager and RFC 6238 TOTP authenticator running on an ESP32-S3 (LilyGO T-Display-S3), with an encrypted local vault, a two-button TFT interface and an on-demand Wi-Fi management portal.</p>
+      <p class="presenter" id="presenterLine" hidden></p>
+      <div class="cta">
+        <a class="btn-primary" href="#s3">▶ Operate the device simulator</a>
+        <a class="btn-ghost" href="#s6">Security model &amp; limits</a>
+      </div>
+      <ul class="facts">
+        <li><b>9</b><span>firmware screens</span></li>
+        <li><b>2</b><span>physical buttons</span></li>
+        <li><b>AES-256-GCM</b><span>vault encryption</span></li>
+        <li><b>RFC 6238</b><span>offline TOTP</span></li>
+      </ul>
+    </div>
+    <div class="reveal hero-card">
+      <div class="notice">
+        <h3>What this website is</h3>
+        <p>An <b>independent presentation simulator</b>. The device screen you will see is redrawn from the firmware's own <code>Ui.cpp</code> logic using the same fonts, colours and coordinates. It never connects to the ESP32, never changes firmware or device data, and needs no internet. All accounts and secrets are <b>demonstration-only</b>.</p>
+        <p class="small">The browser portal embedded in the firmware (<code>WebAssets.h</code>) is a different thing and is <b>not</b> part of this site.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="section" id="s2">
+  <div class="wrap">
+    <p class="eyebrow">2 · Problem and Objectives</p>
+    <h2>Why a dedicated offline device?</h2>
+    <div class="cols">
+      <div class="card reveal">
+        <h3>Problem framing <span class="tag">narrative</span></h3>
+        <p>Passwords and one-time codes usually live on a phone or in an online service: they depend on a network, on an account with a third party, and on a general-purpose device that runs many other apps. This project explores the opposite design: a small, single-purpose device that holds the vault and generates TOTP codes without any internet connection.</p>
+        <p class="small">This paragraph is presentation narrative — edit it to match your report. The objectives on the right are taken from the source and README.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Objectives implemented in the source</h3>
+        <ul class="ticks">
+          <li><b>Offline-first</b> — no cloud service; Wi-Fi is <b>OFF at boot</b> (<code>WifiAp::begin</code>).</li>
+          <li><b>Encrypted local vault</b> — AES-256-GCM in <code>/vault.enc</code> with temp-file + backup recovery.</li>
+          <li><b>Offline TOTP</b> — HMAC-SHA1 RFC 6238 using a DS3231 RTC; refuses to run if time is invalid.</li>
+          <li><b>Hardware-RNG passwords</b> — unbiased selection + Fisher–Yates shuffle.</li>
+          <li><b>Two-button operation</b> — short/long presses drive nine screens.</li>
+          <li><b>On-demand management</b> — Wi-Fi AP + web portal started only by the user.</li>
+          <li><b>Honest security documentation</b> — limits are written down in <code>SECURITY_MODEL.md</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section sim-section" id="s3">
+  <div class="wrap">
+    <p class="eyebrow">3 · Interactive Device Simulator</p>
+    <h2>Operate the real interface</h2>
+    <p class="lead small-lead">Click the buttons, hold them for a long press, or use the keyboard. Navigation logic is a line-by-line port of <code>Ui::handleButton()</code> and the debounce/long-press timing of <code>Buttons.cpp</code> (35&nbsp;ms debounce, 650&nbsp;ms long press).</p>
+
+    <div class="stage" id="stage">
+      <div class="stage-bar">
+        <span class="sim-badge">SIMULATION · not connected to hardware</span>
+        <span class="kb-badge" id="kbBadge">Keyboard: active</span>
+        <span class="spacer"></span>
+        <label class="chk"><input type="checkbox" id="gridChk"> LCD pixel grid</label>
+        <button class="btn-ghost" id="rebootBtn" title="Simulated power cycle: Wi-Fi OFF, settings back to defaults">↻ Reboot</button>
+        <button class="btn-ghost" id="fsBtn">⛶ Full screen (F)</button>
+      </div>
+
+      <div class="stage-grid">
+        <div class="device-col">
+          <div class="device" id="device">
+            <div class="board">
+              <div class="board-label"><span>LilyGO T-Display-S3 · ESP32-S3</span><span class="led" id="led"></span></div>
+              <div class="bezel">
+                <div class="screen-wrap" id="screenWrap">
+                  <canvas id="screen" width="1280" height="680" aria-label="Simulated 320 by 170 TFT screen"></canvas>
+                  <div class="grid-overlay" id="gridOverlay"></div>
+                  <div class="glass"></div>
+                </div>
+              </div>
+              <div class="buttons">
+                <div class="bgroup">
+                  <button class="hw-btn" id="btn1" aria-label="BTN1 (GPIO0)"><span class="ring"></span><span class="cap">BTN1</span></button>
+                  <div class="blabel">GPIO0 · key <kbd>1</kbd>/<kbd>←</kbd></div>
+                  <button class="btn-mini" id="long1">Long press</button>
+                </div>
+                <div class="bgroup">
+                  <button class="hw-btn" id="btn2" aria-label="BTN2 (GPIO14)"><span class="ring"></span><span class="cap">BTN2</span></button>
+                  <div class="blabel">GPIO14 · key <kbd>2</kbd>/<kbd>→</kbd></div>
+                  <button class="btn-mini" id="long2">Long press</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="demo-caption" id="demoCaption" aria-live="polite"><span>Tip: hold a button (≥ 0.65 s) for a long press — the ring fills until it fires. <kbd>Shift</kbd>+key = instant long press.</span></div>
+        </div>
+
+        <aside class="side">
+          <div class="panel">
+            <h4>Controls on this screen <span class="screen-name" id="scrName">DASHBOARD</span></h4>
+            <table class="ctrl" id="ctrlTable"></table>
+          </div>
+          <div class="panel">
+            <h4>Firmware state</h4>
+            <div class="state" id="stateBox"></div>
+            <div class="lastaction" id="lastAction">Press a button…</div>
+          </div>
+          <div class="panel">
+            <h4>Button events <small>(as emitted by <code>Buttons::poll</code>)</small></h4>
+            <ul class="log" id="logBox"></ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <details class="lab card reveal" id="lab" open>
+      <summary>Lab conditions <small>— simulated hardware readings, used to reach every firmware branch</small></summary>
+      <p class="small">These are <b>not firmware controls</b>. Real hardware measures them; a browser cannot, so the presenter sets them here.</p>
+      <div class="lab-grid">
+        <fieldset><legend>DS3231 RTC</legend>
+          <label><input type="radio" name="rtc" value="ok" checked> Valid (this computer's UTC clock)</label>
+          <label><input type="radio" name="rtc" value="osf"> Power lost / OSF (invalid)</label>
+          <label><input type="radio" name="rtc" value="missing"> Not detected</label>
+        </fieldset>
+        <fieldset><legend>Battery (GPIO4 ÷ 2)</legend>
+          <label><input type="radio" name="bat" value="battery" checked> On battery</label>
+          <label><input type="radio" name="bat" value="usb"> USB / charging (&gt; 4.25 V)</label>
+          <label><input type="radio" name="bat" value="none"> Not detected (&lt; 2.5 V)</label>
+          <label class="slider">VBAT <input type="range" id="batMv" min="3250" max="4200" step="10" value="3930"><output id="batMvOut">3930 mV</output></label>
+        </fieldset>
+        <fieldset><legend>Wi-Fi phones joined</legend>
+          <label class="slider">Clients <input type="range" id="clients" min="0" max="2" step="1" value="0"><output id="clientsOut">0</output></label>
+          <p class="small">AP_MAX_CONN = 2. Only counted while the AP is ON.</p>
+        </fieldset>
+        <fieldset><legend>Vault (applied at reboot)</legend>
+          <select id="vaultState">
+            <option value="ok">OK — 6 demo accounts, 3 with TOTP</option>
+            <option value="ok_no_totp">OK — accounts, no TOTP keys</option>
+            <option value="new">NEW VAULT — empty</option>
+            <option value="recovered">RECOVERED BAK — demo accounts</option>
+            <option value="corrupted">CORRUPTED — empty</option>
+            <option value="fs_error">FS ERROR — empty</option>
+          </select>
+          <label class="chk"><input type="checkbox" id="stFail"> Inject TOTP self-test fault</label>
+        </fieldset>
+        <fieldset><legend>Sample numbers <small>(chip values)</small></legend>
+          <label class="num">FS used KB <input type="number" id="fsUsed" value="12" min="0"></label>
+          <label class="num">FS total KB <input type="number" id="fsTotal" value="1408" min="1"></label>
+          <label class="num">Free heap KB <input type="number" id="heapKb" value="238" min="1"></label>
+          <p class="small">Placeholders: type your device's real readings to match it.</p>
+        </fieldset>
+      </div>
+    </details>
+
+    <details class="card reveal fidelity">
+      <summary>Accuracy &amp; fidelity notes</summary>
+      <div class="cols">
+        <div>
+          <h4>Reproduced from the source</h4>
+          <ul class="ticks">
+            <li>Every screen layout, label, coordinate, selection marker and footer hint from <code>Ui.cpp</code>.</li>
+            <li>Colours are the RGB565 constants used by the code. (The hex values in the code comments are approximate; the constants win.)</li>
+            <li>Text uses the TFT_eSPI bitmap fonts 1, 2 and 4, and shapes use TFT_eSPI's own rounded-rectangle, circle and line routines, at 320×170.</li>
+            <li>Button state machine, splash timing (1.8 s), refresh interval (1 s; 450 ms on Authenticator), RFC 6238 maths, password generator, AP-key generator and battery curve.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Simulated or approximated</h4>
+          <ul class="warn">
+            <li>RTC chip state, battery voltage, Wi-Fi clients, flash usage and heap are supplied by the Lab panel; the default RTC time is this computer's UTC clock.</li>
+            <li>Randomness comes from the browser's crypto RNG, not the ESP32-S3 hardware TRNG.</li>
+            <li>Backlight level is shown with a CSS brightness filter; panel colour, gamma and viewing angle are not modelled.</li>
+            <li>No Wi-Fi radio, web server or flash storage exists here. “AP ON” only changes what the screen says.</li>
+            <li>The board drawing is illustrative, not a photo-accurate layout.</li>
+          </ul>
+          <p class="small"><b>Observation from the source:</b> the splash title “PASSWORD IN THE POCKET” (font 4) is 328 px wide on a 320 px screen, so its first and last letters are clipped by about 4 px on each side — the simulator shows the same.</p>
+        </div>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section class="section" id="s4">
+  <div class="wrap">
+    <p class="eyebrow">4 · Feature Demonstrations</p>
+    <h2>Guided demos on the simulator</h2>
+    <p class="lead small-lead">Each demo presses the virtual buttons for you, with a caption under the device. Press <kbd>Esc</kbd> or any button to stop.</p>
+    <div class="feat-grid">
+      <article class="card feat reveal"><h3>Boot &amp; Dashboard</h3><p>Splash (auto-advances after 1.8 s), then vault count, TOTP key count, battery, RTC time and Wi-Fi state. <b>BTN2 short</b> toggles the AP; <b>BTN2 long</b> opens System Status.</p><p class="src">Ui.cpp · renderSplash / renderDashboard</p><button class="btn-primary run" data-demo="dash">▶ Run demo</button></article>
+      <article class="card feat reveal"><h3>Password Vault</h3><p>Account list (names over 26 chars are cut with “~”), detail with username and URL, password hidden as <code>************ (hidden)</code>; <b>BTN2 long</b> reveals it in amber. Shows TOTP Configured / No.</p><p class="src">Ui.cpp · renderVault</p><button class="btn-primary run" data-demo="vault">▶ Run demo</button></article>
+      <article class="card feat reveal"><h3>Pass Generator</h3><p>Lengths 12 / 16 / 20 / 24. <b>BTN1 short</b> cycles the length and generates a new password; <b>BTN2 short</b> regenerates. Upper, lower, digit and symbol each appear at least once.</p><p class="src">Ui.cpp · PasswordGen.cpp · Rng.cpp</p><button class="btn-primary run" data-demo="gen">▶ Run demo</button></article>
+      <article class="card feat reveal"><h3>Authenticator</h3><p>Six-digit TOTP with a countdown bar (amber at 5 s or less). Both buttons step through accounts. With an invalid or missing RTC the codes are disabled.</p><p class="src">Ui.cpp · Totp.cpp · RtcClock.cpp</p><button class="btn-primary run" data-demo="auth">▶ Run demo</button></article>
+      <article class="card feat reveal"><h3>Wi-Fi Portal</h3><p>Status, SSID <code>PocketVault-S3</code>, 12-character key, portal address and client count. <b>BTN2 short</b> starts/stops the AP; <b>BTN2 long</b> rotates the WPA2 key (restarting the AP if it is on).</p><p class="src">Ui.cpp · WifiAp.cpp</p><button class="btn-primary run" data-demo="wifi">▶ Run demo</button></article>
+      <article class="card feat reveal"><h3>Settings</h3><p>Brightness 30 / 65 / 100 %, rotate AP key, screen rotation 1 ↔ 3, and a live RFC 6238 self-test. Brightness and rotation are <b>not saved</b> across reboots.</p><p class="src">Ui.cpp · renderSettings</p><button class="btn-primary run" data-demo="settings">▶ Run demo</button></article>
+      <article class="card feat reveal"><h3>System Status</h3><p>Vault health, flash usage, heap, battery (with millivolts), RTC status and temperature, and the RFC 6238 self-test result.</p><p class="src">Ui.cpp · renderSystemStatus</p><button class="btn-primary run" data-demo="status">▶ Run demo</button></article>
+      <article class="card feat reveal wide"><h3>RFC 6238 Appendix B check <span class="tag">computed live in your browser</span></h3>
+        <p>The firmware's <code>Totp::runSelfTest()</code> verifies these SHA-1 vectors at every boot. The same test runs here:</p>
+        <div class="scroll-x"><table class="rfc" id="rfcTable"><thead><tr><th>Unix time</th><th>Expected (8 digits)</th><th>Computed</th><th>6 digits</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="small">Note: <code>generateCode()</code> (used for live codes) additionally rejects any epoch outside 2024-01-01…2099-12-31, so test times like 59 can only be checked through the raw function.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="s5">
+  <div class="wrap">
+    <p class="eyebrow">5 · Hardware Architecture</p>
+    <h2>Blocks, buses and pins</h2>
+    <p class="lead small-lead">Pins are taken from <code>AppConfig.h</code> and <code>HARDWARE_NOTES.md</code>.</p>
+    <div class="card reveal diagram">
+      <svg viewBox="0 0 980 470" role="img" aria-label="Hardware architecture diagram">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cyan)"/></marker></defs>
+        <rect class="mcu" x="330" y="120" width="320" height="240" rx="14"/>
+        <text class="t-h" x="490" y="152" text-anchor="middle">ESP32-S3</text>
+        <text class="t-s" x="490" y="174" text-anchor="middle">Arduino framework · PlatformIO</text>
+        <g class="t-s" text-anchor="middle"><text x="490" y="208">Ui · Buttons · Totp · PasswordGen</text><text x="490" y="228">Crypto (mbedtls AES-256-GCM)</text><text x="490" y="248">DbStore (LittleFS) · NVS</text><text x="490" y="268">WifiAp · WebPortal (HTTP :80)</text><text x="490" y="288">Rng → esp_random() hardware RNG</text><text x="490" y="318">Wi-Fi softAP 192.168.4.1 · ch 6 · max 2</text></g>
+        <g><rect class="blk" x="20" y="30" width="250" height="110" rx="10"/><text class="t-h2" x="145" y="56" text-anchor="middle">ST7789V TFT 170×320</text><text class="t-s" x="145" y="78" text-anchor="middle">8-bit parallel · used at 320×170</text><text class="t-s" x="145" y="98" text-anchor="middle">D0–D7: GPIO 39,40,41,42,45,46,47,48</text><text class="t-s" x="145" y="116" text-anchor="middle">CS 6 · DC 7 · RST 5 · WR 8 · RD 9</text><text class="t-s" x="145" y="132" text-anchor="middle">BL 38 (LEDC) · POWER_ON 15</text></g>
+        <g><rect class="blk" x="20" y="180" width="250" height="90" rx="10"/><text class="t-h2" x="145" y="206" text-anchor="middle">Buttons (active LOW, pull-up)</text><text class="t-s" x="145" y="230" text-anchor="middle">BTN1 = GPIO 0 (BOOT)</text><text class="t-s" x="145" y="250" text-anchor="middle">BTN2 = GPIO 14</text></g>
+        <g><rect class="blk" x="20" y="310" width="250" height="120" rx="10"/><text class="t-h2" x="145" y="336" text-anchor="middle">DS3231 RTC (I²C 0x68)</text><text class="t-s" x="145" y="360" text-anchor="middle">SDA = GPIO 18 · SCL = GPIO 17</text><text class="t-s" x="145" y="380" text-anchor="middle">UTC time · OSF / missing ⇒ TOTP off</text><text class="t-s" x="145" y="400" text-anchor="middle">+ temperature sensor</text></g>
+        <g><rect class="blk" x="710" y="30" width="250" height="110" rx="10"/><text class="t-h2" x="835" y="56" text-anchor="middle">3.7 V LiPo (4500 mAh)</text><text class="t-s" x="835" y="78" text-anchor="middle">JST-GH 1.25 mm socket</text><text class="t-s" x="835" y="98" text-anchor="middle">VBAT ÷ 2 → ADC GPIO 4</text><text class="t-s" x="835" y="118" text-anchor="middle">USB present ⇒ no % shown</text></g>
+        <g><rect class="blk" x="710" y="180" width="250" height="110" rx="10"/><text class="t-h2" x="835" y="206" text-anchor="middle">Flash storage</text><text class="t-s" x="835" y="230" text-anchor="middle">LittleFS: /vault.enc (+ .tmp, .bak)</text><text class="t-s" x="835" y="250" text-anchor="middle">NVS pitp_sec: 256-bit vault key</text><text class="t-s" x="835" y="270" text-anchor="middle">NVS pitp_cfg: AP SSID + key</text></g>
+        <g><rect class="blk" x="710" y="330" width="250" height="100" rx="10"/><text class="t-h2" x="835" y="358" text-anchor="middle">Phone / laptop (optional)</text><text class="t-s" x="835" y="382" text-anchor="middle">joins the device's own AP (WPA2)</text><text class="t-s" x="835" y="402" text-anchor="middle">browser → http://192.168.4.1</text></g>
+        <g class="wires" stroke="var(--cyan)" stroke-width="2" fill="none" marker-end="url(#ar)"><path d="M270 90 H330 V150"/><path d="M270 225 H330"/><path d="M270 370 H330 V330"/><path d="M710 90 H650 V150"/><path d="M710 235 H650"/><path d="M710 380 H650 V330"/></g>
+      </svg>
+    </div>
+    <div class="cols">
+      <div class="card reveal"><h3>Firmware modules</h3>
+        <ul class="mods"><li><code>main.cpp</code> setup / non-blocking loop</li><li><code>Ui</code> 9-screen TFT_eSPI interface</li><li><code>Buttons</code> debounced short/long</li><li><code>Crypto</code> · <code>DbStore</code> · <code>DbModel</code> vault</li><li><code>Totp</code> · <code>RtcClock</code> time &amp; codes</li><li><code>PasswordGen</code> · <code>Rng</code></li><li><code>WifiAp</code> · <code>WebPortal</code> · <code>WebAssets.h</code></li><li><code>Battery</code> · <code>Validate</code></li></ul></div>
+      <div class="card reveal"><h3>Embedded web portal <span class="tag">separate from this site</span></h3>
+        <p>When the AP is on, the firmware serves a single-page portal on port 80. Routes registered in <code>WebPortal.cpp</code>:</p>
+        <p class="small mono">GET / · /api/status · /api/accounts · /api/accounts/detail · /api/totp<br>POST /api/accounts · /api/accounts/update · /api/accounts/delete · /api/genpass · /api/rtc · /api/wifi · /api/vault/reset<br>PUT/DELETE /api/accounts</p>
+        <p class="small">Account creation/editing and RTC setting happen only there; the TFT UI is a viewer.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="s6">
+  <div class="wrap">
+    <p class="eyebrow">6 · Security Model</p>
+    <h2>What is protected — and what is not</h2>
+    <p class="lead small-lead">Summarised from <code>SECURITY_MODEL.md</code> and checked against the source. The limitations matter as much as the protections.</p>
+    <div class="cols">
+      <div class="card good reveal"><h3>Implemented protections</h3>
+        <ul class="ticks">
+          <li><b>AES-256-GCM</b> vault (<code>mbedtls_gcm</code>): fresh random 96-bit IV every write, 128-bit tag; the 5-byte magic+version header is authenticated. Tampering or corruption fails decryption.</li>
+          <li><b>256-bit key from the hardware RNG</b>, generated on first boot and kept in NVS.</li>
+          <li><b>Atomic saves</b>: write <code>vault.tmp</code>, keep <code>vault.bak</code>, rename; boot recovers from the backup if the main file fails.</li>
+          <li><b>Wi-Fi OFF by default</b>; started only from the device buttons.</li>
+          <li><b>Random 12-char WPA2 key</b> (55-symbol alphabet without look-alikes ≈ 69 bits), rotatable from the device; <code>AP_MAX_CONN = 2</code>.</li>
+          <li><b>TOTP refuses invalid time</b>: RTC missing, OSF set or epoch outside 2024–2099 ⇒ no codes.</li>
+          <li><b>Hygiene</b>: secrets are not logged to Serial; sensitive buffers are zeroized; the account list API omits passwords and TOTP secrets; portal responses use <code>no-store</code>.</li>
+          <li><b>Self-test</b>: RFC 6238 SHA-1 vectors checked at boot.</li>
+        </ul></div>
+      <div class="card bad reveal"><h3>Limitations (be upfront about these)</h3>
+        <ul class="warn">
+          <li><b>Key stored beside the data.</b> The AES key is in NVS and no PIN/passphrase is involved (the project specification forbids one). Without Flash Encryption + Secure Boot eFuses, someone with USB/JTAG/flash-dump access can read both and decrypt the vault. Protection is against casual inspection and corruption, <i>not</i> a physical attacker.</li>
+          <li><b>No on-device lock.</b> There is no PIN, auto-lock or screen timeout in the code: whoever holds the powered device can browse accounts, reveal passwords (BTN2 long) and read TOTP codes.</li>
+          <li><b>Portal is plain HTTP with no login.</b> Anyone who joins the AP can view, edit or delete accounts and read TOTP data while the AP is on; the detail endpoint returns the password and TOTP secret. Mitigations: low client limit, rotate the key, switch Wi-Fi OFF afterwards.</li>
+          <li><b>No TLS</b>; traffic is protected only by WPA2-PSK on the wireless link.</li>
+          <li><b>Time is trusted.</b> The RTC can be set through the portal; TOTP is only as good as that clock.</li>
+          <li><b>TOTP is SHA-1 only</b> (6–8 digits, configurable period); other HMAC algorithms are not implemented.</li>
+          <li>No claims are made about side-channel or fault-injection resistance.</li>
+        </ul></div>
+    </div>
+    <div class="card reveal">
+      <h3>Who can reach what?</h3>
+      <div class="scroll-x"><table class="threat"><thead><tr><th>Situation</th><th>Outcome</th></tr></thead><tbody>
+        <tr><td>Casual look at the LittleFS file</td><td class="g">Ciphertext only; tampering is detected by the GCM tag.</td></tr>
+        <tr><td>Attacker dumps flash (NVS + LittleFS)</td><td class="r">Key and vault are both present ⇒ vault can be decrypted (documented limitation).</td></tr>
+        <tr><td>Someone holds the unlocked, powered device</td><td class="r">No PIN: can view accounts, reveal passwords, read live TOTP codes.</td></tr>
+        <tr><td>Device on a desk, Wi-Fi OFF (default)</td><td class="g">No radio exposure.</td></tr>
+        <tr><td>AP ON and a stranger knows the WPA2 key</td><td class="r">Full portal access over unauthenticated HTTP.</td></tr>
+        <tr><td>RTC removed or battery-backup lost</td><td class="a">TOTP disabled until time is set again (fails safe).</td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="s7">
+  <div class="wrap">
+    <p class="eyebrow">7 · System Workflow</p>
+    <h2>From power-on to a TOTP code</h2>
+    <div class="flow-tabs"><button class="tab on" data-flow="boot">Boot sequence</button><button class="tab" data-flow="use">Manage &amp; use accounts</button><button class="btn-ghost" id="flowPlay">▶ Auto-play</button></div>
+    <div class="flow card reveal" id="flowBox"></div>
+  </div>
+</section>
+
+<section class="section" id="s8">
+  <div class="wrap">
+    <p class="eyebrow">8 · Hardware Components</p>
+    <h2>Bill of materials</h2>
+    <div class="scroll-x card reveal"><table class="bom"><thead><tr><th>Component</th><th>Role</th><th>Notes from <code>HARDWARE_NOTES.md</code></th></tr></thead><tbody>
+      <tr><td><b>LilyGO T-Display-S3</b><br><small>ESP32-S3, 16 MB flash, octal PSRAM</small></td><td>MCU, Wi-Fi, TFT, 2 buttons</td><td>ST7789V 170×320 IPS over 8-bit parallel bus. <b>GPIO15 must be HIGH</b> to power the LCD on battery.</td></tr>
+      <tr><td><b>DS3231 RTC module</b></td><td>UTC time for TOTP + temperature</td><td>I²C 0x68 on GPIO18/17. Common modules (e.g. ZS-042) trickle-charge the backup cell: disable the charging path for a CR2032, or verify voltage for a rechargeable LIR2032.</td></tr>
+      <tr><td><b>LiPo 3.7 V, 4500 mAh</b><br><small>TND 6052103</small></td><td>Portable power</td><td>JST-GH 1.25 mm; polarity is often reversed on third-party packs — check with a multimeter first. Linear charger ≈ 500 mA: roughly 9–11 h from empty.</td></tr>
+      <tr><td><b>USB-C</b></td><td>Programming, charging</td><td>With USB attached, GPIO4 rises above 4.25 V so battery % cannot be measured; the firmware shows <i>USB/CHG</i> instead of guessing.</td></tr>
+    </tbody></table></div>
+    <div class="card reveal"><h3>Pin map</h3>
+      <div class="scroll-x"><table class="pins"><thead><tr><th>Function</th><th>GPIO</th><th>Function</th><th>GPIO</th></tr></thead><tbody>
+        <tr><td>BTN1</td><td>0</td><td>I²C SDA / SCL</td><td>18 / 17</td></tr>
+        <tr><td>BTN2</td><td>14</td><td>Battery ADC</td><td>4</td></tr>
+        <tr><td>LCD power-on</td><td>15</td><td>LCD backlight</td><td>38</td></tr>
+        <tr><td>LCD CS / DC / RST</td><td>6 / 7 / 5</td><td>LCD WR / RD</td><td>8 / 9</td></tr>
+        <tr><td colspan="2">LCD D0…D7</td><td colspan="2">39, 40, 41, 42, 45, 46, 47, 48</td></tr>
+      </tbody></table></div></div>
+  </div>
+</section>
+
+<section class="section" id="s9">
+  <div class="wrap">
+    <p class="eyebrow">9 · Challenges and Future Improvements</p>
+    <h2>Honest status</h2>
+    <div class="cols">
+      <div class="card reveal"><h3>Challenges documented in the project</h3>
+        <ul class="ticks">
+          <li>No PIN allowed ⇒ the vault key must live on the device (see security limits).</li>
+          <li>Battery level is unmeasurable while USB is connected; avoided by showing USB/CHG.</li>
+          <li>RTC validity: a missing chip or lost power must disable TOTP rather than show wrong codes.</li>
+          <li>Hardware pitfalls: LiPo polarity, DS3231 coin-cell charging circuit, LCD power pin.</li>
+          <li>Crash-safe storage: atomic temp-file/backup writes and corruption handling.</li>
+        </ul></div>
+      <div class="card reveal"><h3>Not implemented in the current source</h3>
+        <ul class="warn">
+          <li>Adding, editing or deleting accounts on the device itself (portal only)</li>
+          <li>PIN / auto-lock / screen timeout / auto-hide of revealed passwords</li>
+          <li>HTTPS or any portal login</li>
+          <li>Flash Encryption and Secure Boot provisioning</li>
+          <li>TOTP algorithms other than SHA-1</li>
+          <li>Setting the RTC from the device buttons</li>
+          <li>Saving brightness / rotation across reboots</li>
+        </ul></div>
+    </div>
+    <div class="card reveal"><h3>Possible future improvements <span class="tag">proposals, not part of the firmware</span></h3>
+      <div class="chips"><span>Enable Flash Encryption + Secure Boot</span><span>Optional passphrase-derived key (if the spec changes)</span><span>Authenticated / HTTPS portal</span><span>Idle auto-lock and timed password reveal</span><span>Persist display settings in NVS</span><span>SHA-256 / SHA-512 TOTP</span><span>Encrypted export &amp; backup</span><span>Fuel-gauge IC for battery %</span></div></div>
+  </div>
+</section>
+
+<section class="section" id="s10">
+  <div class="wrap center">
+    <p class="eyebrow">10 · Conclusion</p>
+    <h2>A small device with a clear trade-off</h2>
+    <div class="cols three">
+      <div class="card reveal"><h3>Delivered</h3><p>A working offline vault and TOTP authenticator: encrypted storage, hardware-RNG generator, RTC-gated RFC 6238 codes, two-button nine-screen UI and an optional on-demand web portal.</p></div>
+      <div class="card reveal"><h3>Understood</h3><p>The security model is stated plainly: strong at-rest format and a Wi-Fi-off default, but the key is stored on the device and the portal is unauthenticated HTTP.</p></div>
+      <div class="card reveal"><h3>Next</h3><p>Hardware-backed key protection, an on-device lock, and an authenticated portal would close the largest gaps.</p></div>
+    </div>
+    <p class="lead">Thank you — questions?</p>
+    <a class="btn-primary" href="#s3">↑ Back to the simulator</a>
+  </div>
+</section>
+
+<footer class="foot"><div class="wrap">Password in the Pocket · presentation simulator · independent of the firmware · demonstration data only · works fully offline</div></footer>
+
+<script src="assets/js/presentation-config.js"></script>
+<script src="assets/js/fonts-data.js"></script>
+<script src="assets/js/tft.js"></script>
+<script src="assets/js/totp.js"></script>
+<script src="assets/js/firmware.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
